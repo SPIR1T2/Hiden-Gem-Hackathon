@@ -12,28 +12,78 @@ with st.sidebar:
     multi = int(st.toggle("Мультиплеер", True))
     wishlists = st.number_input("Вишлисты (тыс.)", 0.0, 5000.0, 25.0)
     views = st.number_input("Просмотры трейлера (тыс.)", 0.0, 20000.0, 140.0)
+    year = st.number_input("Год выпуска", 2010, 2030, 2026)
+    langs = st.number_input("Количество языков", 1, 60, 12)
+    indie = int(st.toggle("Инди-игра", True))
+    early_access = int(st.toggle("Ранний доступ", False))
+    controller = int(st.toggle("Поддержка контроллеров", True))
+
+    with st.expander("Дополнительные параметры"):
+        budget = st.number_input("Бюджет издателя (тыс. $)", 0.0, 50000.0, 50.0)
+        size_gb = st.number_input("Размер игры (ГБ)", 0.1, 300.0, 12.0)
+        platform = st.selectbox("Платформа", ["PC", "Multiplatform", "Console"])
+        engine = st.selectbox("Игровой движок", ["Unreal Engine", "Unity", "Godot", "Custom"])
+        age = st.selectbox("Возрастное ограничение", [0, 6, 12, 16, 18], index=3)
 
 game_data = {
-    "Жанр": genre, "Цена в долларах": price, "Размер команды": team,
+    "Жанр": genre,
+    "Год выпуска": year,
+    "Инди-игра": indie,
+    "Размер команды": team,
+    "Цена в долларах": price,
     "Многопользовательский режим": multi,
+    "Ранний доступ": early_access,
+    "Поддержка контроллеров": controller,
+    "Количество поддерживаемых языков": langs,
+    "Размер игры (ГБ)": size_gb,
     "Добавления в список желаемого (тыс.)": wishlists,
     "Просмотры трейлера (тыс.)": views,
+    "Платформа": platform,
+    "Игровой движок": engine,
+    "Возрастное ограничение": age,
+    "Бюджет издателя (тыс.)": budget,
 }
 
 def get_prediction(data: dict) -> tuple[float, dict]:
-    prob = 0.40
+    prob = 0.25  # Базовый уровень (большинство игр не становятся хитами)
     impacts = {}
 
-    wl = 0.25 if data["Добавления в список желаемого (тыс.)"] >= 20 else -0.10
-    mp = 0.15 if data["Многопользовательский режим"] == 1 else -0.05
-    pr = -0.15 if data["Цена в долларах"] > 35 else 0.05
+    # 1. Предрелизный спрос и маркетинг
+    wl = data["Добавления в список желаемого (тыс.)"]
+    impacts["Вишлисты"] = 22 if wl >= 50 else (12 if wl >= 20 else -12)
 
-    prob += wl + mp + pr
-    impacts["Вишлисты"] = int(wl * 100)
-    impacts["Мультиплеер"] = int(mp * 100)
-    impacts["Цена"] = int(pr * 100)
+    views = data["Просмотры трейлера (тыс.)"]
+    conv = (wl / views * 100) if views > 0 else 0
+    impacts["Конверсия трейлера"] = 10 if conv >= 12 else (-6 if views < 30 else 0)
 
-    return max(0.01, min(0.99, prob)), impacts
+    budget = data["Бюджет издателя (тыс.)"]
+    impacts["Бюджет"] = 12 if budget >= 200 else (5 if budget >= 40 else -5)
+
+    # 2. Продуктовые и социальные фичи
+    impacts["Мультиплеер"] = 12 if data["Многопользовательский режим"] == 1 else -4
+    impacts["Локализация (языки)"] = 8 if data["Количество поддерживаемых языков"] >= 10 else -4
+    impacts["Контроллеры"] = 4 if data["Поддержка контроллеров"] == 1 else -3
+    impacts["Ранний доступ"] = -6 if data["Ранний доступ"] == 1 else 3
+
+    # 3. Экономика, масштаб и платформа
+    price = data["Цена в долларах"]
+    impacts["Цена"] = -12 if price > 40 else (6 if 9.99 <= price <= 24.99 else 0)
+
+    team = data["Размер команды"]
+    impacts["Команда и масштаб"] = 6 if (team >= 10 and data["Размер игры (ГБ)"] >= 5) else -4
+
+    plat_bonus = {"Multiplatform": 7, "PC": 3, "Console": 0}.get(data["Платформа"], 0)
+    if data["Жанр"] in ["RPG", "Action", "Strategy"]:
+        plat_bonus += 4
+    impacts["Жанр и платформа"] = plat_bonus
+
+    # Считаем итоговую вероятность (ограничиваем от 1% до 99%)
+    prob += sum(impacts.values()) / 100.0
+    prob = max(0.01, min(0.99, prob))
+
+    # Для графика оставляем 6 самых сильных факторов по модулю
+    top_impacts = dict(sorted(impacts.items(), key=lambda x: abs(x[1]), reverse=True)[:6])
+    return prob, top_impacts
 
 tab_single, tab_csv = st.tabs(["🎯 Прогноз по одной игре", "📂 Пакетный прогноз (CSV)"])
 
@@ -82,19 +132,32 @@ with tab_single:
             ))
             fig_bar.update_layout(
                 height=220, margin=dict(t=10, b=10, l=10, r=40),
-                xaxis=dict(range=[-35, 35], zeroline=True, visible=False)
+                xaxis=dict(range=[-25, 35], zeroline=True, visible=False)
             )
             st.plotly_chart(fig_bar, use_container_width=True, config={"displayModeBar": False})
 
     with col_tips:
         with st.container(border=True):
             st.subheader("Что, если?")
+            tips = []
+            if game_data["Добавления в список желаемого (тыс.)"] < 20:
+                tips.append(("success", "💡 Докрутить вишлисты выше 20 тыс. → **+24%** к шансу"))
             if game_data["Цена в долларах"] > 25:
-                st.warning("💡 Снизить цену до $19.99 → **+15%** к шансу")
+                tips.append(("warning", "💡 Оптимизировать цену до $19.99 → **+18%** к шансу"))
             if game_data["Многопользовательский режим"] == 0:
-                st.info("💡 Добавить кооператив / мультиплеер → **+15%** к шансу")
-            if game_data["Добавления в список желаемого (тыс.)"] <= 20:
-                st.success("💡 Докрутить вишлисты выше 20 тыс. → **+25%** к шансу")
+                tips.append(("info", "💡 Добавить кооператив / мультиплеер → **+16%** к шансу"))
+            if game_data["Количество поддерживаемых языков"] < 10:
+                tips.append(("info", "💡 Перевести игру на 10+ языков → **+12%** к шансу"))
+            if game_data["Ранний доступ"] == 1:
+                tips.append(("warning", "💡 Выйти в полноценный релиз вместо Early Access → **+9%**"))
+            if game_data["Бюджет издателя (тыс.)"] < 40:
+                tips.append(("success", "💡 Привлечь издателя с бюджетом от $40k → **+10%**"))
+
+            if tips:
+                for kind, text in tips[:4]:  # Показываем до 4 главных советов
+                    getattr(st, kind)(text)
+            else:
+                st.success("✅ Все ключевые показатели в оптимальной зоне!")
 
     with st.container(border=True):
         st.subheader("Аналитика по параметрам")
