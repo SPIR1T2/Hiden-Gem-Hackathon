@@ -400,6 +400,94 @@ with tab_single:
         m3.metric("Вишлисты", f"{wishlists:.1f} тыс.", f"{wishlists - 20:+.1f} тыс. от порога")
         m4.metric("Конверсия трейлера", f"{conv:.1f}%", "Вишлисты / Просмотры")
 
+        st.markdown("<div style='margin-top:0.8rem;'></div>", unsafe_allow_html=True)
+        curve_tab_price, curve_tab_wl = st.tabs([
+            "💵 Чувствительность к цене ($)",
+            "⭐ Чувствительность к вишлистам (тыс.)",
+        ])
+
+        with curve_tab_price:
+            price_grid = sorted(set([0.0, 4.99, 9.99, 14.99, 19.99, 24.99, 29.99, 39.99, 49.99, 59.99, round(float(price), 2)]))
+            price_probs = [
+                predict_game({**game_data, "Цена в долларах": p}) * 100.0
+                for p in price_grid
+            ]
+            fig_price = go.Figure()
+            fig_price.add_trace(go.Scatter(
+                x=price_grid,
+                y=price_probs,
+                mode="lines+markers",
+                line=dict(color=PALETTE["emerald"], width=3),
+                marker=dict(size=7, color=PALETTE["emerald"]),
+                hovertemplate="Цена: $%{x:.2f}<br>Шанс хита: %{y:.1f}%<extra></extra>",
+            ))
+            fig_price.add_hline(
+                y=HIT_THRESHOLD * 100,
+                line_dash="dash",
+                line_color=PALETTE["amber"],
+                annotation_text=f"Порог хита ({int(round(HIT_THRESHOLD * 100))}%)",
+                annotation_position="top right",
+            )
+            fig_price.add_vline(
+                x=price,
+                line_dash="dot",
+                line_color=PALETTE["blue"],
+                annotation_text=f"Текущая: ${price:.2f}",
+                annotation_position="top left",
+            )
+            fig_price.update_layout(
+                height=240,
+                margin=dict(t=24, b=28, l=12, r=16),
+                paper_bgcolor="rgba(0,0,0,0)",
+                plot_bgcolor="rgba(0,0,0,0)",
+                xaxis=dict(title="Цена в долларах ($)", gridcolor=PALETTE["slate_100"]),
+                yaxis=dict(title="Вероятность хита (%)", range=[0, 100], gridcolor=PALETTE["slate_100"]),
+                showlegend=False,
+            )
+            st.plotly_chart(fig_price, use_container_width=True, config={"displayModeBar": False})
+
+        with curve_tab_wl:
+            max_wl = max(150.0, round(float(wishlists) * 1.4, 0))
+            step_wl = max(round(max_wl / 10, 0), 5.0)
+            wl_grid = sorted(set([round(i * step_wl, 1) for i in range(11)] + [round(float(wishlists), 1)]))
+            wl_probs = [
+                predict_game({**game_data, "Добавления в список желаемого (тыс.)": w}) * 100.0
+                for w in wl_grid
+            ]
+            fig_wl = go.Figure()
+            fig_wl.add_trace(go.Scatter(
+                x=wl_grid,
+                y=wl_probs,
+                mode="lines+markers",
+                line=dict(color=PALETTE["blue"], width=3),
+                marker=dict(size=7, color=PALETTE["blue"]),
+                hovertemplate="Вишлисты: %{x:.1f} тыс.<br>Шанс хита: %{y:.1f}%<extra></extra>",
+            ))
+            fig_wl.add_hline(
+                y=HIT_THRESHOLD * 100,
+                line_dash="dash",
+                line_color=PALETTE["amber"],
+                annotation_text=f"Порог хита ({int(round(HIT_THRESHOLD * 100))}%)",
+                annotation_position="top right",
+            )
+            fig_wl.add_vline(
+                x=wishlists,
+                line_dash="dot",
+                line_color=PALETTE["emerald"],
+                annotation_text=f"Текущие: {wishlists:.1f} тыс.",
+                annotation_position="top left",
+            )
+            fig_wl.update_layout(
+                height=240,
+                margin=dict(t=24, b=28, l=12, r=16),
+                paper_bgcolor="rgba(0,0,0,0)",
+                plot_bgcolor="rgba(0,0,0,0)",
+                xaxis=dict(title="Добавления в список желаемого (тыс.)", gridcolor=PALETTE["slate_100"]),
+                yaxis=dict(title="Вероятность хита (%)", range=[0, 100], gridcolor=PALETTE["slate_100"]),
+                showlegend=False,
+            )
+            st.plotly_chart(fig_wl, use_container_width=True, config={"displayModeBar": False})
+
 with tab_csv:
     with st.container(border=True):
         st.markdown(f"<h4 style='margin:0 0 0.4rem 0; color:{PALETTE['slate_900']};'>Пакетный расчёт вероятностей</h4>", unsafe_allow_html=True)
