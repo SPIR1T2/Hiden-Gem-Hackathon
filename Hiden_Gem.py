@@ -121,6 +121,9 @@ def get_prediction(data: dict) -> tuple[float, dict]:
     top_impacts = dict(sorted(impacts.items(), key=lambda x: abs(x[1]), reverse=True)[:6])
     return prob, top_impacts
 
+st.title("💎 Hiden Gem")
+st.caption("Предиктивная аналитика коммерческого успеха видеоигр до релиза")
+
 tab_single, tab_csv = st.tabs(["🎯 Прогноз по одной игре", "📂 Пакетный прогноз (CSV)"])
 
 with tab_single:
