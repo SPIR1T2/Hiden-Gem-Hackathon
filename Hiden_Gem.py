@@ -494,10 +494,48 @@ with tab_csv:
         file = st.file_uploader("Загрузите CSV-файл с играми (например, test.csv)", type=["csv"])
         if file is not None:
             df = pd.read_csv(file)
-            probs = [predict_game(row.to_dict()) for _, row in df.iterrows()]
+            total_rows = len(df)
+            progress_bar = st.progress(0, text="Анализируем игры ансамблем CatBoost + LightGBM...")
+            probs = []
+            for idx, (_, row) in enumerate(df.iterrows()):
+                probs.append(predict_game(row.to_dict()))
+                if (idx + 1) % max(1, total_rows // 20) == 0 or idx + 1 == total_rows:
+                    progress_bar.progress((idx + 1) / total_rows, text=f"Обработано {idx + 1} из {total_rows} игр...")
+            progress_bar.empty()
+
             df["hit_prob"] = [round(p, 4) for p in probs]
             df["target_pred"] = [int(p >= HIT_THRESHOLD) for p in probs]
-            st.dataframe(df.head(15), use_container_width=True)
+
+            # Сводные метрики по загруженной выборке
+            hits_count = int(df["target_pred"].sum())
+            hits_share = (hits_count / total_rows * 100.0) if total_rows > 0 else 0.0
+            mean_prob = float(df["hit_prob"].mean() * 100.0) if total_rows > 0 else 0.0
+
+            s1, s2, s3 = st.columns(3)
+            s1.metric("Всего игр в файле", f"{total_rows:,}".replace(",", " "))
+            s2.metric("Прогнозируемых хитов (≥29%)", f"{hits_count}", f"{hits_share:.1f}% от выборки")
+            s3.metric("Средний шанс успеха", f"{mean_prob:.1f}%", f"Порог F1: {int(round(HIT_THRESHOLD * 100))}%")
+
+            # Топ-5 «скрытых жемчужин» (Hiden Gems: малая команда + высокий шанс хита)
+            if "Размер команды" in df.columns:
+                gems_df = df[(df["target_pred"] == 1) & (df["Размер команды"] <= 15)].sort_values(by="hit_prob", ascending=False)
+                if not gems_df.empty:
+                    st.markdown(
+                        f"<h5 style='margin:0.9rem 0 0.4rem 0; color:{PALETTE['slate_900']};'>"
+                        f"💎 Топ-5 «скрытых жемчужин» (команда ≤ 15 чел.)</h5>",
+                        unsafe_allow_html=True,
+                    )
+                    gem_cols = [c for c in ["id", "Название игры", "Жанр", "Размер команды", "Цена в долларах", "Добавления в список желаемого (тыс.)", "hit_prob"] if c in gems_df.columns]
+                    st.dataframe(gems_df[gem_cols].head(5), use_container_width=True, hide_index=True)
+
+            st.markdown(
+                f"<h5 style='margin:0.9rem 0 0.4rem 0; color:{PALETTE['slate_900']};'>Предпросмотр результатов</h5>",
+                unsafe_allow_html=True,
+            )
+            only_hits = st.checkbox("Показать только прогнозируемые хиты (target_pred = 1)", value=False)
+            view_df = df[df["target_pred"] == 1] if only_hits else df
+            st.dataframe(view_df.head(25), use_container_width=True, hide_index=True)
+
             dl_col1, dl_col2 = st.columns(2)
             dl_col1.download_button(
                 "📥 Скачать полную таблицу (predictions.csv)",
