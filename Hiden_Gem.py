@@ -102,6 +102,7 @@ with tab_single:
                 marker_colors=[color, "#E2E8F0"], textinfo="none"
             ))
             fig.update_layout(
+                paper_bgcolor="rgba(0,0,0,0)",
                 showlegend=False, margin=dict(t=0, b=0, l=0, r=0), height=110,
                 annotations=[dict(text=f"<b>{pct}%</b>", x=0.5, y=0.5, font_size=20, showarrow=False)]
             )
@@ -127,12 +128,21 @@ with tab_single:
             colors = ["#EF4444" if v < 0 else "#10B981" for v in vals]
 
             fig_bar = go.Figure(go.Bar(
-                x=vals, y=labels, orientation="h", marker_color=colors,
-                text=[f"{v:+d}%" for v in vals], textposition="outside"
+                x=vals,
+                y=labels,
+                orientation="h",
+                marker_color=colors,
+                text=[f"{v:+d}%" for v in vals],
+                textposition="outside",
+                cliponaxis=False  # Не обрезать подписи процентов у краёв
             ))
             fig_bar.update_layout(
-                height=220, margin=dict(t=10, b=10, l=10, r=40),
-                xaxis=dict(range=[-25, 35], zeroline=True, visible=False)
+                height=240,
+                margin=dict(t=10, b=10, l=10, r=45),
+                paper_bgcolor="rgba(0,0,0,0)",
+                plot_bgcolor="rgba(0,0,0,0)",
+                xaxis=dict(range=[-30, 35], zeroline=True, zerolinecolor="#CBD5E1", visible=False),
+                yaxis=dict(autorange="reversed")  # Самый сильный фактор сверху
             )
             st.plotly_chart(fig_bar, use_container_width=True, config={"displayModeBar": False})
 
