@@ -5,9 +5,122 @@ from analysis.model_service import predict_and_explain, predict_game, what_if
 
 st.set_page_config(page_title="Hiden Gem", page_icon="💎", layout="wide")
 
-# Оптимальный порог класса «ХИТ» по метрике F1 (уточняется у ML-лида)
-HIT_THRESHOLD = 0.45
-MID_THRESHOLD = HIT_THRESHOLD * 0.65
+# Оптимальный порог класса «ХИТ» по метрике F1
+HIT_THRESHOLD = 0.29
+MID_THRESHOLD = 0.18
+
+# Единая палитра проекта
+PALETTE = {
+    "emerald": "#10B981",
+    "emerald_bg": "#ECFDF5",
+    "emerald_border": "#A7F3D0",
+    "amber": "#F59E0B",
+    "amber_bg": "#FFFBEB",
+    "amber_border": "#FDE68A",
+    "red": "#EF4444",
+    "red_bg": "#FEF2F2",
+    "red_border": "#FECACA",
+    "blue": "#3B82F6",
+    "blue_bg": "#EFF6FF",
+    "blue_border": "#BFDBFE",
+    "slate_900": "#0F172A",
+    "slate_600": "#475569",
+    "slate_400": "#94A3B8",
+    "slate_200": "#E2E8F0",
+    "slate_100": "#F1F5F9",
+}
+
+st.markdown(
+    f"""
+    <style>
+    /* Убираем лишний верхний отступ и унифицируем фон */
+    .block-container {{
+        padding-top: 2rem;
+        padding-bottom: 2.5rem;
+        max-width: 1280px;
+    }}
+
+    /* Единый стиль карточек */
+    div[data-testid="stVerticalBlockBorderWrapper"] {{
+        background-color: #FFFFFF;
+        border: 1px solid {PALETTE["slate_200"]} !important;
+        border-radius: 14px !important;
+        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+        padding: 0.25rem;
+    }}
+
+    /* Сайдбар */
+    section[data-testid="stSidebar"] {{
+        background-color: #FFFFFF;
+        border-right: 1px solid {PALETTE["slate_200"]};
+    }}
+
+    /* Кнопки пресетов */
+    section[data-testid="stSidebar"] div.stButton > button {{
+        border-radius: 10px;
+        border: 1px solid {PALETTE["slate_200"]};
+        background-color: {PALETTE["slate_100"]};
+        color: {PALETTE["slate_900"]};
+        font-weight: 500;
+        text-align: left;
+        justify-content: flex-start;
+        padding: 0.5rem 0.75rem;
+        transition: all 0.15s ease;
+    }}
+    section[data-testid="stSidebar"] div.stButton > button:hover {{
+        border-color: {PALETTE["emerald"]};
+        background-color: {PALETTE["emerald_bg"]};
+        color: {PALETTE["slate_900"]};
+    }}
+
+    /* Вкладки */
+    button[data-baseweb="tab"] {{
+        font-weight: 600;
+        font-size: 0.95rem;
+    }}
+
+    /* Метрики */
+    div[data-testid="stMetric"] {{
+        background-color: {PALETTE["slate_100"]};
+        border: 1px solid {PALETTE["slate_200"]};
+        border-radius: 10px;
+        padding: 0.75rem 1rem;
+    }}
+
+    /* Унифицированные карточки рекомендаций */
+    .hg-card {{
+        border-radius: 10px;
+        padding: 0.7rem 0.9rem;
+        margin-bottom: 0.55rem;
+        font-size: 0.9rem;
+        line-height: 1.4;
+        color: {PALETTE["slate_900"]};
+    }}
+    .hg-badge {{
+        display: inline-block;
+        padding: 0.45rem 0.9rem;
+        border-radius: 999px;
+        font-weight: 700;
+        font-size: 0.85rem;
+        letter-spacing: 0.03em;
+        text-align: center;
+        width: 100%;
+    }}
+    .hg-pill {{
+        display: inline-block;
+        background-color: {PALETTE["slate_100"]};
+        border: 1px solid {PALETTE["slate_200"]};
+        border-radius: 8px;
+        padding: 0.25rem 0.6rem;
+        font-size: 0.82rem;
+        color: {PALETTE["slate_600"]};
+        margin-right: 0.4rem;
+        margin-top: 0.35rem;
+    }}
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
 
 GENRES = [
     "Action", "RPG", "Strategy", "Adventure", "Horror", "Shooter",
@@ -16,39 +129,39 @@ GENRES = [
 ENGINES = ["Unreal Engine", "Unity", "Godot", "Custom engine", "GameMaker", "Other"]
 
 PRESETS = {
-    "🚀 Хит": {
-        "genre": "RPG", "price": 19.99, "team": 25, "multi": True,
-        "wishlists": 120.0, "views": 650.0, "year": 2025, "langs": 14,
-        "indie": False, "early_access": False, "controller": True,
-        "budget": 350.0, "size_gb": 28.0, "platform": "Multiplatform",
-        "engine": "Unreal Engine", "age": 16
+    "🚀 Успешный инди-хит": {
+        "genre": "RPG", "price": 17.99, "team": 14, "multi": True,
+        "wishlists": 85.0, "views": 420.0, "year": 2025, "langs": 14,
+        "indie": True, "early_access": False, "controller": True,
+        "budget": 60.0, "size_gb": 12.0, "platform": "Multiplatform",
+        "engine": "Unity", "age": 12
     },
-    "⚖️ Средняк": {
+    "⚖️ Сбалансированный релиз": {
         "genre": "Strategy", "price": 24.99, "team": 12, "multi": True,
-        "wishlists": 24.0, "views": 180.0, "year": 2025, "langs": 8,
+        "wishlists": 22.0, "views": 140.0, "year": 2025, "langs": 8,
         "indie": True, "early_access": False, "controller": True,
         "budget": 45.0, "size_gb": 10.0, "platform": "PC",
         "engine": "Unity", "age": 12
     },
-    "⚠️ Риск": {
-        "genre": "Adventure", "price": 44.99, "team": 3, "multi": False,
-        "wishlists": 4.0, "views": 25.0, "year": 2025, "langs": 2,
+    "💸 Переоцененный проект": {
+        "genre": "Adventure", "price": 49.99, "team": 4, "multi": False,
+        "wishlists": 5.0, "views": 30.0, "year": 2025, "langs": 3,
         "indie": True, "early_access": True, "controller": False,
-        "budget": 5.0, "size_gb": 2.0, "platform": "PC",
+        "budget": 10.0, "size_gb": 3.0, "platform": "PC",
         "engine": "Godot", "age": 6
     },
 }
 
 with st.sidebar:
-    st.caption("Быстрые сценарии для демо:")
-    b1, b2, b3 = st.columns(3)
-    short_names = ["Хит", "Норма", "Риск"]
-    for col, short, vals in zip([b1, b2, b3], short_names, PRESETS.values()):
-        if col.button(short, use_container_width=True):
+    st.markdown("### 💎 Hiden Gem")
+    st.caption("Готовые сценарии для демо (1 клик):")
+    for label, vals in PRESETS.items():
+        if st.button(label, use_container_width=True):
             for k, v in vals.items():
                 st.session_state[k] = v
 
-    st.header("Параметры игры")
+    st.divider()
+    st.markdown("**Параметры проекта**")
     genre = st.selectbox("Жанр", GENRES, key="genre")
     price = st.number_input("Цена ($)", 0.0, 200.0, 19.99, key="price")
     team = st.slider("Размер команды", 1, 200, 15, key="team")
@@ -97,8 +210,27 @@ def get_prediction(data: dict) -> tuple[float, dict, dict]:
     return float(result["prediction"]), impacts, result
 
 
-st.title("💎 Hiden Gem")
-st.caption("Предиктивная аналитика коммерческого успеха видеоигр • Ансамбль CatBoost + LightGBM")
+def render_styled_card(text: str, tone: str = "emerald"):
+    tones = {
+        "emerald": (PALETTE["emerald"], PALETTE["emerald_bg"], PALETTE["emerald_border"]),
+        "amber": (PALETTE["amber"], PALETTE["amber_bg"], PALETTE["amber_border"]),
+        "red": (PALETTE["red"], PALETTE["red_bg"], PALETTE["red_border"]),
+        "blue": (PALETTE["blue"], PALETTE["blue_bg"], PALETTE["blue_border"]),
+    }
+    accent, bg, border = tones.get(tone, tones["blue"])
+    st.markdown(
+        f'<div class="hg-card" style="background:{bg}; border:1px solid {border}; border-left:4px solid {accent};">'
+        f'{text}</div>',
+        unsafe_allow_html=True,
+    )
+
+
+st.markdown(
+    f"<h1 style='margin-bottom:0.1rem; color:{PALETTE['slate_900']};'>💎 Hiden Gem</h1>"
+    f"<p style='color:{PALETTE['slate_600']}; margin-bottom:1.2rem;'>"
+    f"Предиктивная аналитика коммерческого успеха видеоигр • Ансамбль CatBoost + LightGBM</p>",
+    unsafe_allow_html=True,
+)
 
 tab_single, tab_csv = st.tabs(["🎯 Прогноз по одной игре", "📂 Пакетный прогноз (CSV)"])
 
@@ -108,114 +240,151 @@ with tab_single:
     is_hit = prob >= HIT_THRESHOLD
     is_mid = MID_THRESHOLD <= prob < HIT_THRESHOLD
 
+    if is_hit:
+        accent, bg, border = PALETTE["emerald"], PALETTE["emerald_bg"], PALETTE["emerald_border"]
+        title = "ПРОГНОЗ: КОММЕРЧЕСКИЙ ХИТ 🚀"
+        badge_text = "КЛАСС: ХИТ"
+    elif is_mid:
+        accent, bg, border = PALETTE["amber"], PALETTE["amber_bg"], PALETTE["amber_border"]
+        title = "ПРОГНОЗ: ПОГРАНИЧНЫЙ ПОТЕНЦИАЛ ⚖️"
+        badge_text = "КЛАСС: СРЕДНИЙ ШАНС"
+    else:
+        accent, bg, border = PALETTE["red"], PALETTE["red_bg"], PALETTE["red_border"]
+        title = "ПРОГНОЗ: ВЫСОКИЙ РИСК ПРОВАЛА ⚠️"
+        badge_text = "КЛАСС: НЕ ХИТ"
+
     with st.container(border=True):
-        col_ring, col_text, col_badge = st.columns([1, 3, 1.5])
+        col_ring, col_text, col_badge = st.columns([1.1, 3.2, 1.4], vertical_alignment="center")
 
         with col_ring:
-            color = "#10B981" if is_hit else ("#F59E0B" if is_mid else "#EF4444")
             fig = go.Figure(go.Pie(
-                values=[pct, 100 - pct], hole=0.72,
-                marker_colors=[color, "#E2E8F0"], textinfo="none"
+                values=[pct, 100 - pct],
+                hole=0.74,
+                marker_colors=[accent, PALETTE["slate_200"]],
+                textinfo="none",
+                sort=False,
             ))
             fig.update_layout(
                 paper_bgcolor="rgba(0,0,0,0)",
-                showlegend=False, margin=dict(t=0, b=0, l=0, r=0), height=110,
-                annotations=[dict(text=f"<b>{pct}%</b>", x=0.5, y=0.5, font_size=20, showarrow=False)]
+                showlegend=False,
+                margin=dict(t=4, b=4, l=4, r=4),
+                height=115,
+                annotations=[dict(
+                    text=f"<b>{pct}%</b>",
+                    x=0.5, y=0.5,
+                    font=dict(size=21, color=PALETTE["slate_900"], family="sans-serif"),
+                    showarrow=False,
+                )],
             )
             st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False})
 
         with col_text:
-            title = "ПРОГНОЗ: ХИТ 🚀" if is_hit else ("ПРОГНОЗ: ПОГРАНИЧНЫЙ ⚖️" if is_mid else "ПРОГНОЗ: РИСК ПРОВАЛА ⚠️")
-            st.subheader(title)
+            st.markdown(f"<h3 style='margin:0 0 0.25rem 0; color:{PALETTE['slate_900']};'>{title}</h3>", unsafe_allow_html=True)
             probs_info = result.get("model_probabilities", {})
             cb_p = probs_info.get("catboost", prob) * 100
             lgbm_p = probs_info.get("lightgbm", prob) * 100
-            st.write(
-                f"Вероятность коммерческого успеха (порог F1: {int(HIT_THRESHOLD * 100)}%) • "
-                f"CatBoost: **{cb_p:.1f}%**, LightGBM: **{lgbm_p:.1f}%**"
+            ratio_f1 = prob / HIT_THRESHOLD
+            st.markdown(
+                f"<div style='color:{PALETTE['slate_600']}; font-size:0.92rem;'>"
+                f"Оптимальный порог хита по F1: <b>{int(round(HIT_THRESHOLD * 100))}%</b> "
+                f"(текущий прогноз: <b>{ratio_f1:.1f}×</b> от порога)</div>"
+                f"<div>"
+                f"<span class='hg-pill'>CatBoost (40%): <b>{cb_p:.1f}%</b></span>"
+                f"<span class='hg-pill'>LightGBM (60%): <b>{lgbm_p:.1f}%</b></span>"
+                f"</div>",
+                unsafe_allow_html=True,
             )
 
         with col_badge:
-            if is_hit:
-                st.success("Класс: ХИТ")
-            elif is_mid:
-                st.warning("Класс: СРЕДНИЙ ШАНС")
-            else:
-                st.error("Класс: НЕ ХИТ")
+            st.markdown(
+                f'<div class="hg-badge" style="background:{bg}; color:{accent}; border:1px solid {border};">'
+                f'{badge_text}</div>',
+                unsafe_allow_html=True,
+            )
 
     col_shap, col_tips = st.columns(2)
 
     with col_shap:
         with st.container(border=True):
-            st.subheader("Вклад факторов (SHAP, log-odds)")
+            st.markdown(f"<h4 style='margin:0 0 0.5rem 0; color:{PALETTE['slate_900']};'>Вклад факторов (SHAP, log-odds)</h4>", unsafe_allow_html=True)
             if impacts:
                 labels = list(impacts.keys())
                 vals = list(impacts.values())
-                colors = ["#EF4444" if v < 0 else "#10B981" for v in vals]
-                max_abs = max([abs(v) for v in vals] + [0.5]) * 1.35
+                colors = [PALETTE["red"] if v < 0 else PALETTE["emerald"] for v in vals]
+                max_abs = max([abs(v) for v in vals] + [0.5]) * 1.38
 
                 fig_bar = go.Figure(go.Bar(
                     x=vals,
                     y=labels,
                     orientation="h",
                     marker_color=colors,
+                    marker_line_width=0,
                     text=[f"{v:+.2f}" for v in vals],
                     textposition="outside",
-                    cliponaxis=False
+                    textfont=dict(color=PALETTE["slate_900"], size=12),
+                    cliponaxis=False,
                 ))
                 fig_bar.update_layout(
-                    height=260,
-                    margin=dict(t=10, b=10, l=10, r=55),
+                    height=275,
+                    margin=dict(t=8, b=28, l=8, r=55),
                     paper_bgcolor="rgba(0,0,0,0)",
                     plot_bgcolor="rgba(0,0,0,0)",
+                    font=dict(family="sans-serif", color=PALETTE["slate_600"], size=12),
                     xaxis=dict(
                         range=[-max_abs, max_abs],
                         zeroline=True,
-                        zerolinecolor="#CBD5E1",
-                        title="Вклад в log-odds (SHAP)",
-                        showgrid=False
+                        zerolinecolor=PALETTE["slate_400"],
+                        zerolinewidth=1.2,
+                        title=dict(text="SHAP, log-odds", font=dict(size=11, color=PALETTE["slate_600"])),
+                        showgrid=False,
+                        tickfont=dict(size=10),
                     ),
-                    yaxis=dict(autorange="reversed")
+                    yaxis=dict(autorange="reversed", tickfont=dict(color=PALETTE["slate_900"], size=12)),
                 )
                 st.plotly_chart(fig_bar, use_container_width=True, config={"displayModeBar": False})
             else:
-                st.info("Нет значимых SHAP-отклонений для текущей конфигурации.")
+                render_styled_card("Нет значимых SHAP-отклонений для текущей конфигурации.", "blue")
 
     with col_tips:
         with st.container(border=True):
-            st.subheader("Что, если? и рекомендации")
+            st.markdown(f"<h4 style='margin:0 0 0.6rem 0; color:{PALETTE['slate_900']};'>Что, если? и рекомендации</h4>", unsafe_allow_html=True)
+
+            target_wl = max(round(wishlists * 1.5, 1), 30.0)
+            target_views = max(round(views * 2.0, 1), 250.0)
+            target_langs = max(langs + 6, 12)
 
             scenarios = [
-                ("Довести вишлисты до 30 тыс.", {"wishlists": 30.0}, "success"),
-                ("Добавить мультиплеер", {"multi": 1}, "info"),
-                ("Расширить локализацию до 12 языков", {"langs": 12}, "info"),
-                ("Оптимизировать цену до $19.99", {"price": 19.99}, "warning"),
-                ("Выйти из раннего доступа", {"early_access": 0}, "warning"),
+                (f"Увеличить вишлисты до {target_wl:.0f} тыс.", {"wishlists": target_wl}, "emerald"),
+                (f"Удвоить охват трейлера до {target_views:.0f} тыс.", {"views": target_views}, "blue"),
+                ("Добавить мультиплеер / кооператив", {"multi": 1}, "blue"),
+                (f"Расширить локализацию до {target_langs} языков", {"langs": target_langs}, "blue"),
+                ("Оптимизировать цену до $19.99", {"price": 19.99}, "amber"),
+                ("Выйти из раннего доступа", {"early_access": 0}, "amber"),
             ]
 
             sim_tips = []
-            for label, changes, kind in scenarios:
+            for label, changes, tone in scenarios:
                 scenario = what_if(game_data, changes)
                 delta_pp = float(scenario["delta"]) * 100.0
-                if delta_pp >= 0.5:
-                    sim_tips.append((delta_pp, kind, f"🔮 **{label}**: **{delta_pp:+.1f} п.п.** к шансу"))
+                if delta_pp >= 0.4:
+                    sim_tips.append((delta_pp, tone, f"🔮 <b>{label}</b>: <b>{delta_pp:+.1f} п.п.</b> к шансу"))
 
             sim_tips.sort(key=lambda x: x[0], reverse=True)
-            for _, kind, text in sim_tips[:3]:
-                getattr(st, kind)(text)
+            for _, tone, text in sim_tips[:3]:
+                render_styled_card(text, tone)
 
             recs = result.get("recommendations", [])
-            priority_map = {"high": "error", "medium": "warning", "low": "info"}
+            priority_tone = {"high": "red", "medium": "amber", "low": "blue"}
             for rec in recs[:2]:
-                box_fn = getattr(st, priority_map.get(rec.get("priority", "low"), "info"))
+                tone = priority_tone.get(rec.get("priority", "low"), "blue")
                 reason = f" — {rec['reason']}" if rec.get("reason") else ""
-                box_fn(f"💡 **{rec['text']}**{reason}")
+                render_styled_card(f"💡 <b>{rec['text']}</b>{reason}", tone)
 
             if not sim_tips and not recs:
-                st.success("✅ Показатели игры в оптимальной зоне по оценке ансамбля.")
+                render_styled_card("✅ Показатели проекта находятся в оптимальной зоне по оценке ансамбля.", "emerald")
 
     with st.container(border=True):
-        st.subheader("Аналитика по параметрам")
+        st.markdown(f"<h4 style='margin:0 0 0.6rem 0; color:{PALETTE['slate_900']};'>Аналитика по параметрам</h4>", unsafe_allow_html=True)
         m1, m2, m3, m4 = st.columns(4)
         conv = (wishlists / views * 100) if views > 0 else 0
         m1.metric("Команда", f"{team} чел.", f"{team - 12:+d} к медиане")
@@ -224,15 +393,17 @@ with tab_single:
         m4.metric("Конверсия трейлера", f"{conv:.1f}%", "Вишлисты / Просмотры")
 
 with tab_csv:
-    file = st.file_uploader("Загрузите test.csv", type=["csv"])
-    if file is not None:
-        df = pd.read_csv(file)
-        probs = [predict_game(row.to_dict()) for _, row in df.iterrows()]
-        df["hit_prob"] = [round(p, 4) for p in probs]
-        df["target_pred"] = [int(p >= HIT_THRESHOLD) for p in probs]
-        st.dataframe(df.head(15), use_container_width=True)
-        st.download_button(
-            "📥 Скачать predictions.csv",
-            df.to_csv(index=False).encode("utf-8-sig"),
-            "predictions.csv"
-        )
+    with st.container(border=True):
+        st.markdown(f"<h4 style='margin:0 0 0.4rem 0; color:{PALETTE['slate_900']};'>Пакетный расчёт вероятностей</h4>", unsafe_allow_html=True)
+        file = st.file_uploader("Загрузите CSV-файл с играми (например, test.csv)", type=["csv"])
+        if file is not None:
+            df = pd.read_csv(file)
+            probs = [predict_game(row.to_dict()) for _, row in df.iterrows()]
+            df["hit_prob"] = [round(p, 4) for p in probs]
+            df["target_pred"] = [int(p >= HIT_THRESHOLD) for p in probs]
+            st.dataframe(df.head(15), use_container_width=True)
+            st.download_button(
+                "📥 Скачать predictions.csv",
+                df.to_csv(index=False).encode("utf-8-sig"),
+                "predictions.csv",
+            )
