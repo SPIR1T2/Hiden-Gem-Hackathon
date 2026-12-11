@@ -3,7 +3,12 @@ import plotly.graph_objects as go
 import pandas as pd
 from analysis.model_service import predict_and_explain, predict_game, what_if
 
-st.set_page_config(page_title="Hiden Gem", page_icon="💎", layout="wide")
+st.set_page_config(
+    page_title="Hiden Gem",
+    page_icon="💎",
+    layout="wide",
+    initial_sidebar_state="collapsed",
+)
 
 # Оптимальный порог класса «ХИТ» по метрике F1
 HIT_THRESHOLD = 0.29
@@ -33,7 +38,6 @@ PALETTE = {
 st.markdown(
     f"""
     <style>
-    /* Убираем лишний верхний отступ и унифицируем фон */
     .block-container {{
         padding-top: 2rem;
         padding-bottom: 2.5rem;
@@ -49,25 +53,25 @@ st.markdown(
         padding: 0.25rem;
     }}
 
-    /* Сайдбар */
-    section[data-testid="stSidebar"] {{
+    /* Развёртываемый блок настроек */
+    div[data-testid="stExpander"] {{
         background-color: #FFFFFF;
-        border-right: 1px solid {PALETTE["slate_200"]};
+        border: 1px solid {PALETTE["slate_200"]} !important;
+        border-radius: 14px !important;
+        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
     }}
 
     /* Кнопки пресетов */
-    section[data-testid="stSidebar"] div.stButton > button {{
+    div.stButton > button {{
         border-radius: 10px;
         border: 1px solid {PALETTE["slate_200"]};
-        background-color: {PALETTE["slate_100"]};
+        background-color: #FFFFFF;
         color: {PALETTE["slate_900"]};
         font-weight: 500;
-        text-align: left;
-        justify-content: flex-start;
-        padding: 0.5rem 0.75rem;
+        padding: 0.55rem 0.9rem;
         transition: all 0.15s ease;
     }}
-    section[data-testid="stSidebar"] div.stButton > button:hover {{
+    div.stButton > button:hover {{
         border-color: {PALETTE["emerald"]};
         background-color: {PALETTE["emerald_bg"]};
         color: {PALETTE["slate_900"]};
@@ -152,54 +156,6 @@ PRESETS = {
     },
 }
 
-with st.sidebar:
-    st.markdown("### 💎 Hiden Gem")
-    st.caption("Готовые сценарии для демо (1 клик):")
-    for label, vals in PRESETS.items():
-        if st.button(label, use_container_width=True):
-            for k, v in vals.items():
-                st.session_state[k] = v
-
-    st.divider()
-    st.markdown("**Параметры проекта**")
-    genre = st.selectbox("Жанр", GENRES, key="genre")
-    price = st.number_input("Цена ($)", 0.0, 200.0, 19.99, key="price")
-    team = st.slider("Размер команды", 1, 200, 15, key="team")
-    multi = int(st.toggle("Мультиплеер", True, key="multi"))
-    wishlists = st.number_input("Вишлисты (тыс.)", 0.0, 5000.0, 25.0, key="wishlists")
-    views = st.number_input("Просмотры трейлера (тыс.)", 0.0, 20000.0, 140.0, key="views")
-    year = st.number_input("Год выпуска", 2010, 2026, 2025, key="year")
-    langs = st.number_input("Количество языков", 1, 60, 12, key="langs")
-    indie = int(st.toggle("Инди-игра", True, key="indie"))
-    early_access = int(st.toggle("Ранний доступ", False, key="early_access"))
-    controller = int(st.toggle("Поддержка контроллеров", True, key="controller"))
-
-    with st.expander("Дополнительные параметры"):
-        budget = st.number_input("Бюджет издателя (тыс. $)", 0.0, 50000.0, 50.0, key="budget")
-        size_gb = st.number_input("Размер игры (ГБ)", 0.1, 300.0, 12.0, key="size_gb")
-        platform = st.selectbox("Платформа", ["PC", "Multiplatform", "Console"], key="platform")
-        engine = st.selectbox("Игровой движок", ENGINES, key="engine")
-        age = st.selectbox("Возрастное ограничение", [0, 3, 6, 12, 16, 18], index=4, key="age")
-
-game_data = {
-    "Жанр": genre,
-    "Год выпуска": year,
-    "Инди-игра": indie,
-    "Размер команды": team,
-    "Цена в долларах": price,
-    "Многопользовательский режим": multi,
-    "Ранний доступ": early_access,
-    "Поддержка контроллеров": controller,
-    "Количество поддерживаемых языков": langs,
-    "Размер игры (ГБ)": size_gb,
-    "Добавления в список желаемого (тыс.)": wishlists,
-    "Просмотры трейлера (тыс.)": views,
-    "Платформа": platform,
-    "Игровой движок": engine,
-    "Возрастное ограничение": age,
-    "Бюджет издателя (тыс.)": budget,
-}
-
 
 def get_prediction(data: dict) -> tuple[float, dict, dict]:
     result = predict_and_explain(data)
@@ -235,6 +191,58 @@ st.markdown(
 tab_single, tab_csv = st.tabs(["🎯 Прогноз по одной игре", "📂 Пакетный прогноз (CSV)"])
 
 with tab_single:
+    # Панель быстрых сценариев сверху
+    preset_cols = st.columns(3)
+    for col, (label, vals) in zip(preset_cols, PRESETS.items()):
+        if col.button(label, use_container_width=True):
+            for k, v in vals.items():
+                st.session_state[k] = v
+
+    # Развёртываемое меню настроек над прогнозом
+    with st.expander("⚙️ Параметры проекта (развернуть для настройки)", expanded=False):
+        r1c1, r1c2, r1c3, r1c4 = st.columns(4)
+        genre = r1c1.selectbox("Жанр", GENRES, key="genre")
+        price = r1c2.number_input("Цена ($)", 0.0, 200.0, 19.99, key="price")
+        wishlists = r1c3.number_input("Вишлисты (тыс.)", 0.0, 5000.0, 25.0, key="wishlists")
+        views = r1c4.number_input("Просмотры трейлера (тыс.)", 0.0, 20000.0, 140.0, key="views")
+
+        r2c1, r2c2, r2c3, r2c4 = st.columns(4)
+        team = r2c1.slider("Размер команды", 1, 200, 15, key="team")
+        langs = r2c2.number_input("Количество языков", 1, 60, 12, key="langs")
+        budget = r2c3.number_input("Бюджет издателя (тыс. $)", 0.0, 50000.0, 50.0, key="budget")
+        size_gb = r2c4.number_input("Размер игры (ГБ)", 0.1, 300.0, 12.0, key="size_gb")
+
+        r3c1, r3c2, r3c3, r3c4 = st.columns(4)
+        engine = r3c1.selectbox("Игровой движок", ENGINES, key="engine")
+        platform = r3c2.selectbox("Платформа", ["PC", "Multiplatform", "Console"], key="platform")
+        year = r3c3.number_input("Год выпуска", 2010, 2026, 2025, key="year")
+        age = r3c4.selectbox("Возрастное ограничение", [0, 3, 6, 12, 16, 18], index=4, key="age")
+
+        r4c1, r4c2, r4c3, r4c4 = st.columns(4)
+        multi = int(r4c1.toggle("Мультиплеер", True, key="multi"))
+        indie = int(r4c2.toggle("Инди-игра", True, key="indie"))
+        early_access = int(r4c3.toggle("Ранний доступ", False, key="early_access"))
+        controller = int(r4c4.toggle("Поддержка контроллеров", True, key="controller"))
+
+    game_data = {
+        "Жанр": genre,
+        "Год выпуска": year,
+        "Инди-игра": indie,
+        "Размер команды": team,
+        "Цена в долларах": price,
+        "Многопользовательский режим": multi,
+        "Ранний доступ": early_access,
+        "Поддержка контроллеров": controller,
+        "Количество поддерживаемых языков": langs,
+        "Размер игры (ГБ)": size_gb,
+        "Добавления в список желаемого (тыс.)": wishlists,
+        "Просмотры трейлера (тыс.)": views,
+        "Платформа": platform,
+        "Игровой движок": engine,
+        "Возрастное ограничение": age,
+        "Бюджет издателя (тыс.)": budget,
+    }
+
     prob, impacts, result = get_prediction(game_data)
     pct = int(round(prob * 100))
     is_hit = prob >= HIT_THRESHOLD
