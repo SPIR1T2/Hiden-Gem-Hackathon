@@ -198,8 +198,17 @@ with tab_single:
             for k, v in vals.items():
                 st.session_state[k] = v
 
+    cur_genre = st.session_state.get("genre", GENRES[0])
+    cur_price = st.session_state.get("price", 19.99)
+    cur_wl = st.session_state.get("wishlists", 25.0)
+    cur_team = st.session_state.get("team", 15)
+    expander_label = (
+        f"⚙️ Параметры проекта: {cur_genre} • ${cur_price:.2f} • "
+        f"{cur_wl:.1f} тыс. вишлистов • Команда {cur_team} чел."
+    )
+
     # Развёртываемое меню настроек над прогнозом
-    with st.expander("⚙️ Параметры проекта (развернуть для настройки)", expanded=False):
+    with st.expander(expander_label, expanded=False):
         r1c1, r1c2, r1c3, r1c4 = st.columns(4)
         genre = r1c1.selectbox("Жанр", GENRES, key="genre")
         price = r1c2.number_input("Цена ($)", 0.0, 200.0, 19.99, key="price")
@@ -487,6 +496,46 @@ with tab_single:
                 showlegend=False,
             )
             st.plotly_chart(fig_wl, use_container_width=True, config={"displayModeBar": False})
+    report_lines = [
+        f"# Аналитический отчёт Hiden Gem",
+        f"",
+        f"## 1. Итоговый прогноз",
+        f"- **Вердикт:** {title}",
+        f"- **Вероятность коммерческого успеха:** {prob * 100:.1f}% (порог хита по F1: {HIT_THRESHOLD * 100:.0f}%)",
+        f"- **CatBoost (40%):** {cb_p:.1f}% | **LightGBM (60%):** {lgbm_p:.1f}%",
+        f"",
+        f"## 2. Ключевые параметры проекта",
+        f"- **Жанр / Платформа / Движок:** {genre} / {platform} / {engine}",
+        f"- **Цена:** ${price:.2f} | **Бюджет издателя:** ${budget:.1f} тыс.",
+        f"- **Вишлисты:** {wishlists:.1f} тыс. | **Просмотры трейлера:** {views:.1f} тыс.",
+        f"- **Команда:** {team} чел. | **Локализация:** {langs} языков | **Размер:** {size_gb:.1f} ГБ",
+        f"",
+        f"## 3. Главные факторы влияния (SHAP)",
+    ]
+    if impacts:
+        for k, v in impacts.items():
+            report_lines.append(f"- **{k}:** {v:+.2f} log-odds")
+    else:
+        report_lines.append("- Значимых отклонений не выявлено.")
+
+    report_lines.append("")
+    report_lines.append("## 4. Рекомендации и точки роста")
+    if sim_tips:
+        for _, _, tip_html in sim_tips[:3]:
+            clean_tip = tip_html.replace("🔮 ", "").replace("<b>", "**").replace("</b>", "**")
+            report_lines.append(f"- {clean_tip}")
+    for rec in recs[:2]:
+        reason = f" — {rec['reason']}" if rec.get("reason") else ""
+        report_lines.append(f"- **{rec['text']}**{reason}")
+
+    report_md = "\n".join(report_lines)
+    st.download_button(
+        "📄 Скачать аналитический отчёт по проекту (.md)",
+        data=report_md.encode("utf-8"),
+        file_name=f"hiden_gem_report_{genre.lower()}.md",
+        mime="text/markdown",
+        use_container_width=True,
+    )
 
 with tab_csv:
     with st.container(border=True):
