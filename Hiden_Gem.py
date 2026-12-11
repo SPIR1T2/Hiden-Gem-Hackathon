@@ -410,8 +410,18 @@ with tab_csv:
             df["hit_prob"] = [round(p, 4) for p in probs]
             df["target_pred"] = [int(p >= HIT_THRESHOLD) for p in probs]
             st.dataframe(df.head(15), use_container_width=True)
-            st.download_button(
-                "📥 Скачать predictions.csv",
+            dl_col1, dl_col2 = st.columns(2)
+            dl_col1.download_button(
+                "📥 Скачать полную таблицу (predictions.csv)",
                 df.to_csv(index=False).encode("utf-8-sig"),
                 "predictions.csv",
+                use_container_width=True,
             )
+            if "id" in df.columns:
+                sub_df = pd.DataFrame({"id": df["id"], "target": df["hit_prob"]})
+                dl_col2.download_button(
+                    "🏆 Скачать ответ для Kaggle (submission.csv)",
+                    sub_df.to_csv(index=False).encode("utf-8"),
+                    "submission.csv",
+                    use_container_width=True,
+                )
