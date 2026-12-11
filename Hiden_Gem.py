@@ -2,7 +2,11 @@ import streamlit as st
 import plotly.graph_objects as go
 import pandas as pd
 
-st.set_page_config(page_title="Hit Predictor", layout="wide")
+st.set_page_config(
+    page_title="Hiden Gem",
+    page_icon="💎",
+    layout="wide"
+)
 
 PRESETS = {
     "🚀 Хит": {
