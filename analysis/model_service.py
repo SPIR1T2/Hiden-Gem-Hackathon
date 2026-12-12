@@ -265,7 +265,10 @@ def _fit_and_save_v2_bundle() -> dict:
         "cb_models": cb_models,
         "spline_model": spline_model,
     }
-    joblib.dump(bundle, ARTIFACT_V2_PATH, compress=3)
+    try:
+        joblib.dump(bundle, ARTIFACT_V2_PATH, compress=3)
+    except OSError:
+        pass
     return bundle
 
 
@@ -404,6 +407,9 @@ def predict_game(game: dict) -> float:
 
 def predict_games_batch(df_raw: pd.DataFrame) -> np.ndarray:
     """Векторизованный пакетный расчёт для CSV-таблиц."""
+    if df_raw is None or len(df_raw) == 0:
+        return np.array([], dtype=float)
+
     df_norm = df_raw.copy()
     for short_k, raw_k in SHORT_TO_RAW.items():
         if short_k in df_norm.columns and raw_k not in df_norm.columns:
