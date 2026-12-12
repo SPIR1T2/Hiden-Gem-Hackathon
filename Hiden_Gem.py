@@ -109,28 +109,32 @@ st.markdown(
         color: {PALETTE["slate_900"]};
     }}
     .hg-badge {{
-        display: inline-block;
-        padding: 0.45rem 0.9rem;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 0.52rem 1rem;
         border-radius: 999px;
         font-weight: 700;
-        font-size: 0.85rem;
+        font-size: 0.86rem;
         letter-spacing: 0.03em;
         text-align: center;
         width: 100%;
+        line-height: 1.2;
     }}
     .hg-pills-row {{
         display: flex;
-        flex-wrap: nowrap;
+        flex-wrap: wrap;
         gap: 0.35rem;
-        margin-top: 0.4rem;
+        margin-top: 0.45rem;
+        margin-bottom: 0.1rem;
     }}
     .hg-pill {{
         display: inline-block;
         background-color: {PALETTE["slate_100"]};
         border: 1px solid {PALETTE["slate_200"]};
         border-radius: 8px;
-        padding: 0.24rem 0.5rem;
-        font-size: 0.79rem;
+        padding: 0.22rem 0.48rem;
+        font-size: 0.77rem;
         color: {PALETTE["slate_600"]};
         white-space: nowrap;
     }}
@@ -293,7 +297,7 @@ with tab_single:
     display_game_name = (game_name or "").strip() or "Без названия"
 
     with st.container(border=True):
-        col_ring, col_text, col_badge = st.columns([1.0, 3.7, 1.15], vertical_alignment="center")
+        col_ring, col_text, col_badge = st.columns([0.95, 3.85, 1.15], vertical_alignment="top")
 
         with col_ring:
             fig = go.Figure(go.Pie(
@@ -342,8 +346,9 @@ with tab_single:
 
         with col_badge:
             st.markdown(
+                f'<div style="padding-top: 0.35rem;">'
                 f'<div class="hg-badge" style="background:{bg}; color:{accent}; border:1px solid {border};">'
-                f'{badge_text}</div>',
+                f'{badge_text}</div></div>',
                 unsafe_allow_html=True,
             )
 
