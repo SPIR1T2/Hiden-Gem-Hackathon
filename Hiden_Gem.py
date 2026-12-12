@@ -53,12 +53,20 @@ st.markdown(
         padding: 0.25rem;
     }}
 
-    /* Развёртываемый блок настроек */
+    /* Развёртываемый блок настроек — крупнее и заметнее */
     div[data-testid="stExpander"] {{
         background-color: #FFFFFF;
-        border: 1px solid {PALETTE["slate_200"]} !important;
+        border: 1.5px solid {PALETTE["slate_200"]} !important;
         border-radius: 14px !important;
-        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+        box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05);
+    }}
+    div[data-testid="stExpander"] details summary {{
+        padding: 0.9rem 1.15rem !important;
+    }}
+    div[data-testid="stExpander"] details summary p {{
+        font-size: 1.08rem !important;
+        font-weight: 600 !important;
+        color: {PALETTE["slate_900"]} !important;
     }}
 
     /* Кнопки пресетов */
@@ -110,16 +118,21 @@ st.markdown(
         text-align: center;
         width: 100%;
     }}
+    .hg-pills-row {{
+        display: flex;
+        flex-wrap: nowrap;
+        gap: 0.35rem;
+        margin-top: 0.4rem;
+    }}
     .hg-pill {{
         display: inline-block;
         background-color: {PALETTE["slate_100"]};
         border: 1px solid {PALETTE["slate_200"]};
         border-radius: 8px;
-        padding: 0.25rem 0.6rem;
-        font-size: 0.82rem;
+        padding: 0.24rem 0.5rem;
+        font-size: 0.79rem;
         color: {PALETTE["slate_600"]};
-        margin-right: 0.4rem;
-        margin-top: 0.35rem;
+        white-space: nowrap;
     }}
     </style>
     """,
@@ -134,6 +147,7 @@ ENGINES = ["Unreal Engine", "Unity", "Godot", "Custom engine", "GameMaker", "Oth
 
 PRESETS = {
     "🚀 Успешный инди-хит": {
+        "game_name": "Chronicles of Aethelgard",
         "genre": "RPG", "price": 17.99, "team": 14, "multi": True,
         "wishlists": 85.0, "views": 420.0, "year": 2025, "langs": 14,
         "indie": True, "early_access": False, "controller": True,
@@ -141,6 +155,7 @@ PRESETS = {
         "engine": "Unity", "age": 12
     },
     "⚖️ Сбалансированный релиз": {
+        "game_name": "Iron Dominion",
         "genre": "Strategy", "price": 24.99, "team": 12, "multi": True,
         "wishlists": 22.0, "views": 140.0, "year": 2025, "langs": 8,
         "indie": True, "early_access": False, "controller": True,
@@ -148,6 +163,7 @@ PRESETS = {
         "engine": "Unity", "age": 12
     },
     "💸 Переоцененный проект": {
+        "game_name": "Echoes of the Void",
         "genre": "Adventure", "price": 49.99, "team": 4, "multi": False,
         "wishlists": 5.0, "views": 30.0, "year": 2025, "langs": 3,
         "indie": True, "early_access": True, "controller": False,
@@ -198,17 +214,21 @@ with tab_single:
             for k, v in vals.items():
                 st.session_state[k] = v
 
+    cur_name = st.session_state.get("game_name", "Новый проект")
     cur_genre = st.session_state.get("genre", GENRES[0])
     cur_price = st.session_state.get("price", 19.99)
     cur_wl = st.session_state.get("wishlists", 25.0)
     cur_team = st.session_state.get("team", 15)
     expander_label = (
-        f"⚙️ Параметры проекта: {cur_genre} • ${cur_price:.2f} • "
+        f"⚙️ Параметры проекта «{cur_name}»: {cur_genre} • ${cur_price:.2f} • "
         f"{cur_wl:.1f} тыс. вишлистов • Команда {cur_team} чел."
     )
 
     # Развёртываемое меню настроек над прогнозом
     with st.expander(expander_label, expanded=False):
+        r0c1, _ = st.columns([2, 2])
+        game_name = r0c1.text_input("Название игры", value="Новый проект", key="game_name")
+
         r1c1, r1c2, r1c3, r1c4 = st.columns(4)
         genre = r1c1.selectbox("Жанр", GENRES, key="genre")
         price = r1c2.number_input("Цена ($)", 0.0, 200.0, 19.99, key="price")
@@ -270,8 +290,10 @@ with tab_single:
         title = "ПРОГНОЗ: ВЫСОКИЙ РИСК ПРОВАЛА ⚠️"
         badge_text = "КЛАСС: НЕ ХИТ"
 
+    display_game_name = (game_name or "").strip() or "Без названия"
+
     with st.container(border=True):
-        col_ring, col_text, col_badge = st.columns([1.1, 3.2, 1.4], vertical_alignment="center")
+        col_ring, col_text, col_badge = st.columns([1.0, 3.7, 1.15], vertical_alignment="center")
 
         with col_ring:
             fig = go.Figure(go.Pie(
@@ -296,7 +318,6 @@ with tab_single:
             st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False})
 
         with col_text:
-            st.markdown(f"<h3 style='margin:0 0 0.25rem 0; color:{PALETTE['slate_900']};'>{title}</h3>", unsafe_allow_html=True)
             probs_info = result.get("model_probabilities", {})
             lin_p = probs_info.get("linear_v2", prob) * 100
             lgbm_p = probs_info.get("lgbm_et", probs_info.get("lightgbm", prob)) * 100
@@ -304,10 +325,13 @@ with tab_single:
             spline_p = probs_info.get("spline_2d", prob) * 100
             ratio_f1 = prob / HIT_THRESHOLD
             st.markdown(
+                f"<div style='font-size:1.05rem; font-weight:700; color:{PALETTE['slate_600']}; margin-bottom:0.1rem;'>"
+                f"🎮 {display_game_name}</div>"
+                f"<h3 style='margin:0 0 0.25rem 0; color:{PALETTE['slate_900']};'>{title}</h3>"
                 f"<div style='color:{PALETTE['slate_600']}; font-size:0.92rem;'>"
                 f"Оптимальный порог хита по F1: <b>{int(round(HIT_THRESHOLD * 100))}%</b> "
                 f"(текущий прогноз: <b>{ratio_f1:.1f}×</b> от порога)</div>"
-                f"<div>"
+                f"<div class='hg-pills-row'>"
                 f"<span class='hg-pill'>Rank-Gauss (40%): <b>{lin_p:.1f}%</b></span>"
                 f"<span class='hg-pill'>LightGBM ET (30%): <b>{lgbm_p:.1f}%</b></span>"
                 f"<span class='hg-pill'>CatBoost (15%): <b>{cb_p:.1f}%</b></span>"
@@ -368,7 +392,7 @@ with tab_single:
 
     with col_tips:
         with st.container(border=True):
-            st.markdown(f"<h4 style='margin:0 0 0.6rem 0; color:{PALETTE['slate_900']};'>Что, если? и рекомендации</h4>", unsafe_allow_html=True)
+            st.markdown(f"<h4 style='margin:0 0 0.6rem 0; color:{PALETTE['slate_900']};'>Рекомендации</h4>", unsafe_allow_html=True)
 
             target_wl = max(round(wishlists * 1.5, 1), 30.0)
             target_views = max(round(views * 2.0, 1), 250.0)
@@ -508,9 +532,10 @@ with tab_single:
             st.plotly_chart(fig_wl, use_container_width=True, config={"displayModeBar": False})
 
     report_lines = [
-        "# Аналитический отчёт Hiden Gem",
+        f"# Аналитический отчёт Hiden Gem — {display_game_name}",
         "",
         "## 1. Итоговый прогноз (Ансамбль v2)",
+        f"- **Проект:** {display_game_name}",
         f"- **Вердикт:** {title}",
         f"- **Вероятность коммерческого успеха:** {prob * 100:.1f}% (порог хита по F1: {HIT_THRESHOLD * 100:.0f}%)",
         f"- **Rank-Gauss Linear (40%):** {lin_p:.1f}% | **LightGBM ET (30%):** {lgbm_p:.1f}% | **CatBoost (15%):** {cb_p:.1f}% | **Spline 2D (15%):** {spline_p:.1f}%",
@@ -540,10 +565,11 @@ with tab_single:
         report_lines.append(f"- **{rec['text']}**{reason}")
 
     report_md = "\n".join(report_lines)
+    safe_slug = "".join(ch if ch.isalnum() else "_" for ch in display_game_name.lower()).strip("_") or genre.lower()
     st.download_button(
         "📄 Скачать аналитический отчёт по проекту (.md)",
         data=report_md.encode("utf-8"),
-        file_name=f"hiden_gem_report_{genre.lower()}.md",
+        file_name=f"hiden_gem_report_{safe_slug}.md",
         mime="text/markdown",
         use_container_width=True,
     )
