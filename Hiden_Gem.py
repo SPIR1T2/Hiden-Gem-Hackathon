@@ -50,7 +50,7 @@ st.markdown(
         border: 1px solid {PALETTE["slate_200"]} !important;
         border-radius: 14px !important;
         box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
-        padding: 0.25rem;
+        padding: 0.5rem 0.6rem;
     }}
 
     /* Развёртываемый блок настроек — крупнее и заметнее */
@@ -124,9 +124,9 @@ st.markdown(
     .hg-pills-row {{
         display: flex;
         flex-wrap: wrap;
-        gap: 0.35rem;
-        margin-top: 0.45rem;
-        margin-bottom: 0.1rem;
+        gap: 0.4rem;
+        margin-top: 0.55rem;
+        margin-bottom: 0.75rem;
     }}
     .hg-pill {{
         display: inline-block;
