@@ -1,7 +1,7 @@
 import streamlit as st
 import plotly.graph_objects as go
 import pandas as pd
-from analysis.model_service import predict_and_explain, predict_game, what_if
+from analysis.model_service import predict_and_explain, predict_game, predict_games_batch, what_if
 
 st.set_page_config(
     page_title="Hiden Gem",
@@ -184,7 +184,7 @@ def render_styled_card(text: str, tone: str = "emerald"):
 st.markdown(
     f"<h1 style='margin-bottom:0.1rem; color:{PALETTE['slate_900']};'>💎 Hiden Gem</h1>"
     f"<p style='color:{PALETTE['slate_600']}; margin-bottom:1.2rem;'>"
-    f"Предиктивная аналитика коммерческого успеха видеоигр • Ансамбль CatBoost + LightGBM</p>",
+    f"Предиктивная аналитика коммерческого успеха видеоигр • Ансамбль v2 (Rank-Gauss + LightGBM ET + CatBoost + Spline 2D)</p>",
     unsafe_allow_html=True,
 )
 
@@ -298,16 +298,20 @@ with tab_single:
         with col_text:
             st.markdown(f"<h3 style='margin:0 0 0.25rem 0; color:{PALETTE['slate_900']};'>{title}</h3>", unsafe_allow_html=True)
             probs_info = result.get("model_probabilities", {})
+            lin_p = probs_info.get("linear_v2", prob) * 100
+            lgbm_p = probs_info.get("lgbm_et", probs_info.get("lightgbm", prob)) * 100
             cb_p = probs_info.get("catboost", prob) * 100
-            lgbm_p = probs_info.get("lightgbm", prob) * 100
+            spline_p = probs_info.get("spline_2d", prob) * 100
             ratio_f1 = prob / HIT_THRESHOLD
             st.markdown(
                 f"<div style='color:{PALETTE['slate_600']}; font-size:0.92rem;'>"
                 f"Оптимальный порог хита по F1: <b>{int(round(HIT_THRESHOLD * 100))}%</b> "
                 f"(текущий прогноз: <b>{ratio_f1:.1f}×</b> от порога)</div>"
                 f"<div>"
-                f"<span class='hg-pill'>CatBoost (40%): <b>{cb_p:.1f}%</b></span>"
-                f"<span class='hg-pill'>LightGBM (60%): <b>{lgbm_p:.1f}%</b></span>"
+                f"<span class='hg-pill'>Rank-Gauss (40%): <b>{lin_p:.1f}%</b></span>"
+                f"<span class='hg-pill'>LightGBM ET (30%): <b>{lgbm_p:.1f}%</b></span>"
+                f"<span class='hg-pill'>CatBoost (15%): <b>{cb_p:.1f}%</b></span>"
+                f"<span class='hg-pill'>Spline 2D (15%): <b>{spline_p:.1f}%</b></span>"
                 f"</div>",
                 unsafe_allow_html=True,
             )
@@ -404,8 +408,14 @@ with tab_single:
         st.markdown(f"<h4 style='margin:0 0 0.6rem 0; color:{PALETTE['slate_900']};'>Аналитика по параметрам</h4>", unsafe_allow_html=True)
         m1, m2, m3, m4 = st.columns(4)
         conv = (wishlists / views * 100) if views > 0 else 0
+        price_diff = price - 19.99
         m1.metric("Команда", f"{team} чел.", f"{team - 12:+d} к медиане")
-        m2.metric("Цена", f"${price:.2f}", f"${price - 19.99:+.2f} к оптимуму", delta_color="inverse")
+        m2.metric(
+            "Цена",
+            f"${price:.2f}",
+            "Оптимальная цена" if abs(price_diff) < 0.01 else f"${price_diff:+.2f} к оптимуму",
+            delta_color="off" if abs(price_diff) < 0.01 else "inverse",
+        )
         m3.metric("Вишлисты", f"{wishlists:.1f} тыс.", f"{wishlists - 20:+.1f} тыс. от порога")
         m4.metric("Конверсия трейлера", f"{conv:.1f}%", "Вишлисты / Просмотры")
 
@@ -496,21 +506,22 @@ with tab_single:
                 showlegend=False,
             )
             st.plotly_chart(fig_wl, use_container_width=True, config={"displayModeBar": False})
+
     report_lines = [
-        f"# Аналитический отчёт Hiden Gem",
-        f"",
-        f"## 1. Итоговый прогноз",
+        "# Аналитический отчёт Hiden Gem",
+        "",
+        "## 1. Итоговый прогноз (Ансамбль v2)",
         f"- **Вердикт:** {title}",
         f"- **Вероятность коммерческого успеха:** {prob * 100:.1f}% (порог хита по F1: {HIT_THRESHOLD * 100:.0f}%)",
-        f"- **CatBoost (40%):** {cb_p:.1f}% | **LightGBM (60%):** {lgbm_p:.1f}%",
-        f"",
-        f"## 2. Ключевые параметры проекта",
+        f"- **Rank-Gauss Linear (40%):** {lin_p:.1f}% | **LightGBM ET (30%):** {lgbm_p:.1f}% | **CatBoost (15%):** {cb_p:.1f}% | **Spline 2D (15%):** {spline_p:.1f}%",
+        "",
+        "## 2. Ключевые параметры проекта",
         f"- **Жанр / Платформа / Движок:** {genre} / {platform} / {engine}",
         f"- **Цена:** ${price:.2f} | **Бюджет издателя:** ${budget:.1f} тыс.",
         f"- **Вишлисты:** {wishlists:.1f} тыс. | **Просмотры трейлера:** {views:.1f} тыс.",
         f"- **Команда:** {team} чел. | **Локализация:** {langs} языков | **Размер:** {size_gb:.1f} ГБ",
-        f"",
-        f"## 3. Главные факторы влияния (SHAP)",
+        "",
+        "## 3. Главные факторы влияния (SHAP)",
     ]
     if impacts:
         for k, v in impacts.items():
@@ -540,22 +551,16 @@ with tab_single:
 with tab_csv:
     with st.container(border=True):
         st.markdown(f"<h4 style='margin:0 0 0.4rem 0; color:{PALETTE['slate_900']};'>Пакетный расчёт вероятностей</h4>", unsafe_allow_html=True)
-        file = st.file_uploader("Загрузите CSV-файл с играми (например, test.csv)", type=["csv"])
+        file = st.file_uploader("Загрузите CSV-файл с играми (например, test.csv)", type=["csv"], key="batch_uploader")
         if file is not None:
             df = pd.read_csv(file)
             total_rows = len(df)
-            progress_bar = st.progress(0, text="Анализируем игры ансамблем CatBoost + LightGBM...")
-            probs = []
-            for idx, (_, row) in enumerate(df.iterrows()):
-                probs.append(predict_game(row.to_dict()))
-                if (idx + 1) % max(1, total_rows // 20) == 0 or idx + 1 == total_rows:
-                    progress_bar.progress((idx + 1) / total_rows, text=f"Обработано {idx + 1} из {total_rows} игр...")
-            progress_bar.empty()
+            with st.spinner(f"Анализируем {total_rows} игр ансамблем v2..."):
+                probs = predict_games_batch(df)
 
-            df["hit_prob"] = [round(p, 4) for p in probs]
+            df["hit_prob"] = [round(float(p), 4) for p in probs]
             df["target_pred"] = [int(p >= HIT_THRESHOLD) for p in probs]
 
-            # Сводные метрики по загруженной выборке
             hits_count = int(df["target_pred"].sum())
             hits_share = (hits_count / total_rows * 100.0) if total_rows > 0 else 0.0
             mean_prob = float(df["hit_prob"].mean() * 100.0) if total_rows > 0 else 0.0
@@ -565,7 +570,6 @@ with tab_csv:
             s2.metric("Прогнозируемых хитов (≥29%)", f"{hits_count}", f"{hits_share:.1f}% от выборки")
             s3.metric("Средний шанс успеха", f"{mean_prob:.1f}%", f"Порог F1: {int(round(HIT_THRESHOLD * 100))}%")
 
-            # Топ-5 «скрытых жемчужин» (Hiden Gems: малая команда + высокий шанс хита)
             if "Размер команды" in df.columns:
                 gems_df = df[(df["target_pred"] == 1) & (df["Размер команды"] <= 15)].sort_values(by="hit_prob", ascending=False)
                 if not gems_df.empty:
